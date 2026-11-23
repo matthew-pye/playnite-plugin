@@ -44,6 +44,8 @@ namespace Graviton
         Task<JsonDocument?> POSTAsync(string APIPath, object json, bool PublicEndpoint = false);
         Task<JsonDocument?> PUTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false);
         Task<JsonDocument?> PUTAsync(string APIPath, object json, bool PublicEndpoint = false);
+        Task<JsonDocument?> PATCHAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false);
+        Task<JsonDocument?> PATCHAsync(string APIPath, object json, bool PublicEndpoint = false);
         Task<JsonDocument?> DELETEAsync(string APIPath, bool PublicEndpoint = false);
         Task<JsonDocument?> HEADAsync(string APIPath, bool PublicEndpoint = false);
 
@@ -244,6 +246,8 @@ namespace Graviton
         public Task<JsonDocument?> POSTAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.PostAsJsonAsync($"{Host}{APIPath}", json), "graviton.POST.failed", "POSTFailed");
         public Task<JsonDocument?> PUTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.PutAsync($"{Host}{APIPath}", content), "graviton.PUT.failed", "PUTFailed");
         public Task<JsonDocument?> PUTAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.PutAsJsonAsync($"{Host}{APIPath}", json), "graviton.PUT.failed", "PUTFailed");
+        public Task<JsonDocument?> PATCHAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.PatchAsync($"{Host}{APIPath}", content), "graviton.PATCH.failed", "PATCHFailed");
+        public Task<JsonDocument?> PATCHAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.PatchAsJsonAsync($"{Host}{APIPath}", json), "graviton.PATCH.failed", "PATCHFailed");
         public Task<JsonDocument?> DELETEAsync(string APIPath, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.DeleteAsync($"{Host}{APIPath}"), "graviton.DELETE.failed", "DELETEFailed");
         public Task<JsonDocument?> HEADAsync(string APIPath, bool PublicEndpoint = false) => ExecuteAsync(APIPath, PublicEndpoint, () => httpClient.SendAsync(new HttpRequestMessage(HttpMethod.Head, $"{Host}{APIPath}")), "graviton.HEAD.failed", "HEADFailed");
 

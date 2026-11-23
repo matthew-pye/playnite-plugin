@@ -31,6 +31,9 @@ namespace Graviton.Models.RomM.Saves
         [JsonPropertyName("is_pinned")] 
         public bool IsPinned { get; set; }
 
+        [JsonPropertyName("is_public")]
+        public bool IsPublic { get; set; }
+
         [JsonPropertyName("created_at")] 
         public DateTimeOffset CreatedAt { get; set; }
 

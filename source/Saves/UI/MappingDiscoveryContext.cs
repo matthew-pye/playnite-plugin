@@ -4,8 +4,11 @@ using Graviton.Models;
 using Graviton.Models.Saves;
 using Graviton.Models.Saves.Discovery;
 
+using Playnite;
+
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 
 namespace Graviton.Saves
 {
@@ -19,10 +22,14 @@ namespace Graviton.Saves
 
     public partial class DiscoveredSaveContext : ObservableObject
     {
+        public DiscoveredSavesContext ParentRef;
+
         [ObservableProperty] private string? _name;
         [ObservableProperty] private string? _description;
 
         [ObservableProperty] private DiscoverOptions _type = DiscoverOptions.Accept;
+
+        [ObservableProperty] private bool? _resolved = false;
 
         [ObservableProperty] private int _candidateCount = 0;
 
@@ -32,8 +39,9 @@ namespace Graviton.Saves
         public string? ConflictGamesString => DiscoveredSave.Candidates.Count() > 1 ? $" · claimed by {DiscoveredSave.Candidates.Count()} games" : "";
 
 
-        public DiscoveredSaveContext(EmulatorMapping mapping, DiscoveredSave save)
+        public DiscoveredSaveContext(EmulatorMapping mapping, DiscoveredSavesContext parentRef, DiscoveredSave save)
         {
+            ParentRef = parentRef;
             DiscoveredSave = save;
 
             if (save.Candidates.Count() == 1 && save.Type != SaveLayoutTypes.Card)
@@ -45,7 +53,7 @@ namespace Graviton.Saves
                 var topPath = save.Paths.OrderBy(x => x.AsSpan().Count('\\')).FirstOrDefault();
                 if(topPath?.StartsWith(mapping.SaveLocation!, StringComparison.OrdinalIgnoreCase) ?? false)
                 {
-                    topPath = topPath.Substring(mapping.SaveLocation!.Count());
+                    topPath = topPath.Substring(mapping.SaveLocation!.Length);
                 }
 
                 if (save.Paths.Count() > 1 && save.Type != SaveLayoutTypes.Folder)
@@ -65,7 +73,7 @@ namespace Graviton.Saves
                 var topPath = save.Paths[0];
                 if (topPath?.StartsWith(mapping.SaveLocation!, StringComparison.OrdinalIgnoreCase) ?? false)
                 {
-                    topPath = topPath.Substring(mapping.SaveLocation!.Count());
+                    topPath = topPath.Substring(mapping.SaveLocation!.Length);
                 }
 
                 GeneralPath = topPath;
@@ -125,7 +133,7 @@ namespace Graviton.Saves
 
             foreach (var save in saves)
             {
-                DiscoveredSaves.Add(new DiscoveredSaveContext(mapping, save));
+                DiscoveredSaves.Add(new DiscoveredSaveContext(mapping, this, save));
             }
 
         }
@@ -134,6 +142,57 @@ namespace Graviton.Saves
         {
             // TODO update other contexts when the save context is updated like a rom has accepted a save so should be removed as a candidate from other contexts (?)
         }
-    }
 
+        public bool TryAcceptSave(DiscoveredSaveContext saveContext)
+        {
+            var window = GravitonPlugin.PlayniteApi.CreateWindow(new WindowCreationOptions
+            {
+                ShowMinimizeButton = false,
+                ShowMaximizeButton = false,
+                ShowCloseButton = true,
+                DefaultWidth = 800,
+                DefaultHeight = 450
+            });
+
+            var acceptView = new AcceptSaveView(saveContext);
+
+            window.Title = Loc.GetString("AcceptViewTitle");
+            window.Content = acceptView;
+            window.Owner = GravitonPlugin.PlayniteApi.GetLastActiveWindow();
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+            window.ShowDialog();
+
+            if (acceptView.Cancelled)
+                return false;
+
+            var rom = saveContext.DiscoveredSave.Candidates[0].Rom;
+
+            if (acceptView.ROMCopy?.Playthroughs != null)
+            {
+                foreach (var playthroughCopy in acceptView.ROMCopy.Playthroughs)
+                {
+                    var livePlaythrough = rom.Playthroughs.FirstOrDefault(p => p.ChannelId == playthroughCopy.ChannelId);
+
+                    // Add any created playthroughs by the user
+                    if (livePlaythrough == null)
+                    {
+                        rom.Playthroughs.Add(playthroughCopy);
+                    }
+                    else
+                    {
+                        livePlaythrough.IsActive = playthroughCopy.IsActive;
+                    }
+                }
+
+                saveContext.DiscoveredSave.Candidates[0].Rom.Save();
+            }
+
+            // TODO: Update rom with accepted save
+
+            saveContext.Resolved = true;
+
+            return true;
+        }
+    }
 }

@@ -12,6 +12,7 @@ namespace Graviton.Saves
         private IRomMServer _romMServer;
 
         public SaveDiscoverer Discoverer { get; private set; }
+        public SaveSyncManager SyncManager { get; private set; }
 
         internal SaveController(IGravitonContext plugin, IPlayniteApi playniteAPI, GravitonLogger logger, IRomMServer romMServer)
         {
@@ -21,6 +22,7 @@ namespace Graviton.Saves
             _romMServer = romMServer;
 
             Discoverer = new(plugin, playniteAPI, logger, romMServer);
+            SyncManager = new(plugin, logger, romMServer);
         }
     }
 }

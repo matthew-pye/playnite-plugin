@@ -1,4 +1,4 @@
-﻿namespace Graviton.Saves
+﻿namespace Graviton.Models.Saves
 {
     public sealed record SaveCardDefinition
     (

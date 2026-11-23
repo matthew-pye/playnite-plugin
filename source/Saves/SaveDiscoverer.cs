@@ -1,8 +1,6 @@
 ﻿using Emunight;
 
 using Graviton.Models;
-using Graviton.Models.ROM;
-using Graviton.Models.RomM.Saves;
 using Graviton.Models.Saves;
 using Graviton.Models.Saves.Discovery;
 using Graviton.Notifications;
@@ -11,7 +9,6 @@ using Playnite;
 
 using System.IO;
 using System.IO.Enumeration;
-using System.Text.Json;
 
 namespace Graviton.Saves
 {
@@ -30,134 +27,6 @@ namespace Graviton.Saves
             _playniteAPI = playniteAPI;
             _logger = logger;
             _romMServer = romMServer;
-        }
-
-        public async Task<bool> RefreshPlaythroughs(List<RomMRomLocal> ROMs)
-        {
-            try
-            {
-                // Return if non of the roms have a set channel file id
-                if (!ROMs.Any(x => x.ChannelFileId != null))
-                    return true;
-
-                List<RomMChannel> playthroughs = new();
-                foreach (var roms in ROMs.Where(x => x.ChannelFileId != null).Distinct().Chunk(96))
-                {
-                    var urlPath = $"/api/channels?rom_file_id={string.Join("&rom_file_id=", roms.Select(y => y.ChannelFileId))}";
-                    var result = await _romMServer.GETAsync(urlPath);
-
-                    if (result == null)
-                        return false;
-
-                    var channels = JsonSerializer.Deserialize<List<RomMChannel>>(result);
-                    if (channels == null)
-                        return false;
-
-                    playthroughs.AddRange(channels);
-                }
-
-
-                foreach (var rom in ROMs)
-                {
-                    if (rom.ChannelFileId == null)
-                        continue;
-
-                    // Check for missing channels on the server
-                    var deletedPlaythroughs = rom.Playthroughs.Where(x => !playthroughs.Any(y => y.Id == x.ChannelId));
-
-                    foreach (var playthrough in deletedPlaythroughs)
-                    {
-                        // Skip channels that are pending to be created
-                        if (playthrough.Status == ChannelStatus.PendingCreate)
-                            continue;
-
-                        playthrough.Status = ChannelStatus.Deleted;
-                        playthrough.IsActive = false;
-
-                        playthrough.LastSeenRemoteCurrentId = null;
-                        playthrough.LastSeenRemoteCurrentCreatedAt = null;
-
-                        playthrough.LastSeenRemoteUpdatedAt = null;
-                        playthrough.LastSeenRemoteAt = null;
-                    }
-
-                    foreach (var playthrough in playthroughs.Where(x => x.RomFileId == rom.ChannelFileId))
-                    {
-                        var romPlaythrough = rom.Playthroughs.FirstOrDefault(x => x.ChannelId == playthrough.Id);
-                        var romPendingPlaythrough = rom.Playthroughs.FirstOrDefault(x => x.Status == ChannelStatus.PendingCreate && x.Name.Equals(playthrough.Label, StringComparison.OrdinalIgnoreCase));
-
-                        if (romPlaythrough != null)
-                        {
-                            romPlaythrough.Name = playthrough.Label;
-                            romPlaythrough.Status = ChannelStatus.Available;
-
-                            romPlaythrough.LastSeenRemoteCurrentId = playthrough.Current?.Id;
-                            romPlaythrough.LastSeenRemoteCurrentCreatedAt = playthrough.Current?.CreatedAt;
-
-                            romPlaythrough.LastSeenRemoteUpdatedAt = playthrough.UpdatedAt;
-                            romPlaythrough.LastSeenRemoteAt = DateTimeOffset.UtcNow;
-                        }
-                        else if(romPendingPlaythrough != null)
-                        {
-                            // TODO add update for pending push to use the new channel id 
-
-                            romPendingPlaythrough.ChannelId = playthrough.Id;
-                            romPendingPlaythrough.Name = playthrough.Label;
-                            romPendingPlaythrough.Status = ChannelStatus.Available;
-
-                            romPendingPlaythrough.LastSeenRemoteCurrentId = playthrough.Current?.Id;
-                            romPendingPlaythrough.LastSeenRemoteCurrentCreatedAt = playthrough.Current?.CreatedAt;
-
-                            romPendingPlaythrough.LastSeenRemoteUpdatedAt = playthrough.UpdatedAt;
-                            romPendingPlaythrough.LastSeenRemoteAt = DateTimeOffset.UtcNow;
-                        }
-                        else
-                        {
-                            var newPlaythrough = new PlaythroughLocal
-                            {
-                                ChannelId = playthrough.Id,
-                                Name = playthrough.Label,
-                                Status = ChannelStatus.Available,
-
-                                HeldSnapshotId = null,
-                                HeldHash = null,
-                                UnresolvedBranchId = null,
-
-                                LastSeenRemoteCurrentId = playthrough.Current?.Id,
-                                LastSeenRemoteCurrentCreatedAt = playthrough.Current?.CreatedAt,
-
-                                LastSeenRemoteUpdatedAt = playthrough.UpdatedAt,
-                                LastSeenRemoteAt = DateTimeOffset.UtcNow
-                            };
-
-                            rom.Playthroughs.Add(newPlaythrough);
-                        }
-                    }
-
-                    // Set a default active playthrough on refresh based on last update at (Might remove this for more control)
-                    if (!rom.Playthroughs.Any(x => x.IsActive))
-                    {
-                        var playthrough = rom.Playthroughs.OrderByDescending(x => x.LastSeenRemoteUpdatedAt).Where(y => y.Status != ChannelStatus.Deleted).FirstOrDefault();
-                        playthrough?.IsActive = true;
-                    }
-
-                    // Check if current save for current playthrough is in sync
-                    //if(rom.CurrentSave.)
-                    //{
-                    //
-                    //}
-
-                    rom.Save();
-
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"Failed to refresh playthroughs: {ex}");
-                return false;
-            }
         }
 
         public List<DiscoveredSave>? DiscoverLocalSaves(EmulatorMapping mapping)
