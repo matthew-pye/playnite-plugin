@@ -51,10 +51,13 @@ namespace Graviton
 
 
         Task<RawClientResponse?> RawGETAsync(string APIPath, bool PublicEndpoint = false);
-        Task<RawClientResponse?> RawPOSTAsync(string APIPath, HttpContent content, bool PublicEndpoint = false);
+        Task<RawClientResponse?> RawPOSTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false);
         Task<RawClientResponse?> RawPOSTAsync(string APIPath, object json, bool PublicEndpoint = false);
-        Task<RawClientResponse?> RawPUTAsync(string APIPath, HttpContent content, bool PublicEndpoint = false);
+        Task<RawClientResponse?> RawPUTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false);
         Task<RawClientResponse?> RawPUTAsync(string APIPath, object json, bool PublicEndpoint = false);
+        Task<RawClientResponse?> RawPATCHAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false);
+        Task<RawClientResponse?> RawPATCHAsync(string APIPath, object json, bool PublicEndpoint = false);
+        Task<RawClientResponse?> RawDELETEAsync(string APIPath, bool PublicEndpoint = false);
         Task<RawClientResponse?> RawHEADAsync(string APIPath, bool PublicEndpoint = false);
     }
 
@@ -221,7 +224,6 @@ namespace Graviton
             {
                 _logger?.Trace($"Sending request for {apiPath}");
                 var response = await send();
-
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     _plugin.Account!.ResetLocalAccountState();
@@ -253,10 +255,13 @@ namespace Graviton
 
 
         public Task<RawClientResponse?> RawGETAsync(string APIPath, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.GetAsync($"{Host}{APIPath}", HttpCompletionOption.ResponseHeadersRead), "graviton.GET.failed", "GETFailed");
-        public Task<RawClientResponse?> RawPOSTAsync(string APIPath, HttpContent content, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PostAsync($"{Host}{APIPath}", content), "graviton.POST.failed", "POSTFailed");
+        public Task<RawClientResponse?> RawPOSTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PostAsync($"{Host}{APIPath}", content), "graviton.POST.failed", "POSTFailed");
         public Task<RawClientResponse?> RawPOSTAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PostAsJsonAsync($"{Host}{APIPath}", json), "graviton.POST.failed", "POSTFailed");
-        public Task<RawClientResponse?> RawPUTAsync(string APIPath, HttpContent content, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PutAsync($"{Host}{APIPath}", content), "graviton.PUT.failed", "PUTFailed");
+        public Task<RawClientResponse?> RawPUTAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PutAsync($"{Host}{APIPath}", content), "graviton.PUT.failed", "PUTFailed");
         public Task<RawClientResponse?> RawPUTAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PutAsJsonAsync($"{Host}{APIPath}", json), "graviton.PUT.failed", "PUTFailed");
+        public Task<RawClientResponse?> RawPATCHAsync(string APIPath, HttpContent? content, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PatchAsync($"{Host}{APIPath}", content), "graviton.PATCH.failed", "PATCHFailed");
+        public Task<RawClientResponse?> RawPATCHAsync(string APIPath, object json, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.PatchAsJsonAsync($"{Host}{APIPath}", json), "graviton.PATCH.failed", "PATCHFailed");
+        public Task<RawClientResponse?> RawDELETEAsync(string APIPath, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.DeleteAsync($"{Host}{APIPath}"), "graviton.DELETE.failed", "DELETEFailed");
         public Task<RawClientResponse?> RawHEADAsync(string APIPath, bool PublicEndpoint = false) => ExecuteRawAsync(APIPath, PublicEndpoint, () => httpClient.SendAsync(new HttpRequestMessage(HttpMethod.Head, $"{Host}{APIPath}")), "graviton.HEAD.failed", "HEADFailed");
 
 
