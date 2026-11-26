@@ -47,7 +47,7 @@ namespace Graviton
 
         GravitonPluginSettings Settings { get; set; }
 
-        ConcurrentDictionary<string, RomMRomLocal> ImportedGames { get; }
+        ConcurrentDictionary<int, RomMRomLocal> ImportedGames { get; }
     }
 
     public class GravitonPlugin : Plugin, IGravitonContext
@@ -73,7 +73,7 @@ namespace Graviton
             { _settings = value; }
         }
 
-        public ConcurrentDictionary<string, RomMRomLocal> ImportedGames { get; private set; } = new();
+        public ConcurrentDictionary<int, RomMRomLocal> ImportedGames { get; private set; } = new();
 
         internal static GravitonPlugin Instance { get; private set; } = null!;
         internal static IPlayniteApi PlayniteApi { get; private set; } = null!;
@@ -252,7 +252,7 @@ namespace Graviton
             Logger.Trace("Created Download Queue Controller");
             _downloadsAppView = new();
 
-            ImportedGames = new ConcurrentDictionary<string, RomMRomLocal>();
+            ImportedGames = new ConcurrentDictionary<int, RomMRomLocal>();
             List<int> FailedCacheAdds = new List<int>();
 
             foreach (var rompath in Directory.EnumerateFiles($"{PluginDataPath}/Games/"))
@@ -262,7 +262,7 @@ namespace Graviton
                     var rom = JsonSerializer.Deserialize<RomMRomLocal>(File.ReadAllBytes(rompath));
                     if (rom != null)
                     {
-                        if (!ImportedGames.TryAdd($"{rom.Id}", rom))
+                        if (!ImportedGames.TryAdd(rom.Id, rom))
                             FailedCacheAdds.Add(rom.Id);
 
                         continue;
@@ -373,7 +373,9 @@ namespace Graviton
 
                 foreach (var removed in args.RemovedItems.Where(x => x.LibraryId == Id))
                 {
-                    ImportedGames.TryRemove(removed.LibraryGameId!, out var game);
+                    var gameID = int.Parse(removed.LibraryGameId!);
+
+                    ImportedGames.TryRemove(gameID, out var game);
                     if (File.Exists($"{PluginDataPath}/Games/{removed.LibraryGameId}.json"))
                         File.Delete($"{PluginDataPath}/Games/{removed.LibraryGameId}.json");
                 }
@@ -409,10 +411,13 @@ namespace Graviton
 
                 try
                 {
-                    if (!ImportedGames.ContainsKey(args.Game.LibraryGameId ?? ""))
-                        throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", args.Game.LibraryGameId ?? "")));
+                    if(int.TryParse(args.Game.LibraryGameId!, out int gameID))
+                        throw new Exception(Loc.GetString("GameIDParseFailed", ("GameID", args.Game.LibraryGameId ?? "")));
 
-                    var localROM = ImportedGames[args.Game.LibraryGameId!];
+                    if (!ImportedGames.ContainsKey(gameID))
+                        throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", gameID)));
+
+                    var localROM = ImportedGames[gameID];
                     var mapping = Settings.Mappings.FirstOrDefault(x => x.MappingId == localROM.MappingID);
 
                     if (mapping == null)
@@ -441,8 +446,11 @@ namespace Graviton
 
                 try
                 {
-                    if (!ImportedGames.ContainsKey(args.Game.LibraryGameId ?? ""))
-                        throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", args.Game.LibraryGameId ?? "")));
+                    if (int.TryParse(args.Game.LibraryGameId!, out int gameID))
+                        throw new Exception(Loc.GetString("GameIDParseFailed", ("GameID", args.Game.LibraryGameId ?? "")));
+
+                    if (!ImportedGames.ContainsKey(gameID))
+                        throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", gameID)));
 
                     return [new GravitonUninstallController(Instance, PlayniteApi, Logger!, args.Game)];
 
@@ -459,8 +467,14 @@ namespace Graviton
 
         #region Game Session
         public override async Task<List<PlayController>> GetPlayActionsAsync(GetPlayActionsArgs args)
-        {    
-            if (args.Game.LibraryId == Id && ImportedGames.ContainsKey(args.Game.LibraryGameId!))
+        {
+            if (int.TryParse(args.Game.LibraryGameId!, out int gameID))
+            {
+                Logger.Error(Loc.GetString("GameIDParseFailed", ("GameID", args.Game.LibraryGameId ?? "")));
+                return [];
+            }      
+
+            if (args.Game.LibraryId == Id && ImportedGames.ContainsKey(gameID))
             {
                 Logger?.Trace($"Started getting play actions");
 
@@ -663,8 +677,14 @@ namespace Graviton
                         List<RomMRomLocal> roms = new();
                         foreach (var game in args.Games.Where(x => x.LibraryId == Id))
                         {
-                            if(game.LibraryGameId != null && ImportedGames.ContainsKey(game.LibraryGameId))
-                                roms.Add(ImportedGames[game.LibraryGameId]);
+                            if(int.TryParse(game.LibraryGameId!, out int gameID))
+                            {
+                                Logger?.Error(Loc.GetString("GameIDParseFailed", ("GameID", game.LibraryGameId ?? "")));
+                                continue;
+                            }
+   
+                            if(game.LibraryGameId != null && ImportedGames.ContainsKey(gameID))
+                                roms.Add(ImportedGames[gameID]);
 	                    }
                         Logger?.Trace($"Gathered games for manage saves window\n{string.Join(',', roms.Select(x => x.Name))}");
 

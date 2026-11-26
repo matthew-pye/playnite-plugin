@@ -73,7 +73,7 @@ namespace Graviton.Models.ROM
         public int? ChannelFileId { get; set; }
         public ObservableCollection<PlaythroughLocal> Playthroughs { get; set; } = new();
         [JsonIgnore] public PlaythroughLocal? ActivePlaythrough => Playthroughs.FirstOrDefault(x => x.IsActive);
-        [JsonIgnore] public LocalSave? CurrentSave => ActivePlaythrough?.Snapshots?.FirstOrDefault(x => x.Id == ActivePlaythrough.HeldSnapshotId)?.Save;
+        public LocalSave? CurrentSave { get; set; }
 
 
         public ObservableCollection<UpdateDLCCandidate> UpdateCandidates { get; set; } = new();

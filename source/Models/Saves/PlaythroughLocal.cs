@@ -26,10 +26,10 @@ namespace Graviton.Models.Saves
         public ChannelStatus Status { get; set; } = ChannelStatus.PendingCreate;
 
         public ObservableCollection<SnapshotLocal> Snapshots { get; set; } = new();
+        [JsonIgnore] public SnapshotLocal? CurrentSnapshot => Snapshots.FirstOrDefault(x => x.IsCurrent);
 
         public int? HeldSnapshotId { get; set; }
         public string? HeldHash { get; set; }
-        public int? UnresolvedBranchId { get; set; }
 
         public string? OwnerName { get; set; }
 

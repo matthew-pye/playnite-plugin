@@ -16,8 +16,8 @@ namespace Graviton.Models.RomM.Saves
         [JsonPropertyName("parent_snapshot_id")] 
         public int? ParentSnapshotId { get; set; }
 
-        [JsonPropertyName("channel_id")] 
-        public string? ChannelId { get; set; }
+        [JsonPropertyName("channel_id")]
+        public string ChannelId { get; set; } = "";
 
         [JsonPropertyName("device")] 
         public RomMDevice? Device { get; set; }
@@ -49,14 +49,17 @@ namespace Graviton.Models.RomM.Saves
 
     public class RomMSnapshotConflict
     {
-        [JsonPropertyName("current")] 
-        public RomMSnapshot? Current { get; set; }
+        [JsonPropertyName("current")]
+        public RomMSnapshot? Current { get; set; } = new();
 
         [JsonPropertyName("branch")]
-        public RomMSnapshot? Branch { get; set; }
+        public RomMSnapshot? Branch { get; set; } = new();
 
         [JsonPropertyName("reason")] 
-        public string? Reason { get; set; }  
+        public string? Reason { get; set; }
+
+        [JsonPropertyName("hardcore_downgrade")]
+        public bool? HardcoreDowngrade { get; set; }
     }
 
     public class RomMSnapshotHeldBy

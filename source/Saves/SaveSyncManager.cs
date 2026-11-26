@@ -6,6 +6,10 @@ using Graviton.Notifications;
 
 using Playnite;
 
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 
 namespace Graviton.Saves
@@ -27,13 +31,23 @@ namespace Graviton.Saves
         {
             try
             {
+                if(rom.ChannelFileId == null)
+                {
+                    _logger.Error($"Failed to create update playthrough: Rom has no channel file ID");
+                    return false;
+                }
+
                 var newPlaythroughJson = new { rom_file_id = rom.ChannelFileId, label = playthrough.Name, id = playthrough.ChannelId };
 
                 var result = await _romMServer.POSTAsync("/api/channels", newPlaythroughJson);
                 if(result != null)
+                {
+                    playthrough.Status = ChannelStatus.Available;
                     return true;
+                }
+                    
 
-                GravitonNotify.Notify("graviton.update.playthrough.failed", Loc.GetString("UpdatePlaythroughFailed"), GravitonSeverity.Error);
+                _logger.Error($"Failed to create update playthrough: Server returned null");
                 return false;
             }
             catch (Exception ex)
@@ -53,12 +67,12 @@ namespace Graviton.Saves
                 if (result != null)
                     return true;
 
-                GravitonNotify.Notify("graviton.new.playthrough.failed", Loc.GetString("NewPlaythroughFailed"), GravitonSeverity.Error);
+                _logger.Error($"Failed to update new playthrough: Server returned null");
                 return false;
             }
             catch (Exception ex)
             {
-                _logger.Error($"Failed to create new playthrough: {ex}");
+                _logger.Error($"Failed to update new playthrough: {ex}");
                 return false;
             }
         }
@@ -67,21 +81,24 @@ namespace Graviton.Saves
         {
             try
             {
-                var result = await _romMServer.DELETEAsync($"/api/channels/{playthrough.ChannelId}");
+                var result = await _romMServer.RawDELETEAsync($"/api/channels/{playthrough.ChannelId}");
                 if (result != null)
                 {
-                    rom.Playthroughs.Remove(playthrough);
-                    rom.Save();
-                    return true;
+                    if(result.Status == HttpStatusCode.NoContent || result.Status == HttpStatusCode.NotFound)
+                    {
+                        rom.Playthroughs.Remove(playthrough);
+                        rom.Save();
+                        return true;
+                    }
                 }
-                    
 
-                GravitonNotify.Notify("graviton.delete.playthrough.failed", Loc.GetString("DeletePlaythroughFailed"), GravitonSeverity.Error);
+
+                _logger.Error($"Failed to delete new playthrough: Server returned {result?.Status}");
                 return false;
             }
             catch (Exception ex)
             {
-                _logger.Error($"Failed to create new playthrough: {ex}");
+                _logger.Error($"Failed to delete new playthrough: {ex}");
                 return false;
             }
         }
@@ -137,6 +154,7 @@ namespace Graviton.Saves
 
                     foreach (var playthrough in playthroughs.Where(x => x.RomFileId == rom.ChannelFileId))
                     {
+
                         var romPlaythrough = rom.Playthroughs.FirstOrDefault(x => x.ChannelId == playthrough.Id);
                         var romPendingPlaythrough = rom.Playthroughs.FirstOrDefault(x => x.Status == ChannelStatus.PendingCreate && x.Name.Equals(playthrough.Label, StringComparison.OrdinalIgnoreCase));
 
@@ -151,8 +169,13 @@ namespace Graviton.Saves
 
                             romPlaythrough.LastSeenRemoteUpdatedAt = playthrough.UpdatedAt;
                             romPlaythrough.LastSeenRemoteAt = DateTimeOffset.UtcNow;
+
+                            await GetSnapshots(romPlaythrough);
+
+                            romPlaythrough.CurrentSnapshot?.IsCurrent = false;
+                            romPlaythrough.Snapshots.FirstOrDefault(x => x.Id == playthrough.CurrentSnapshotId)?.IsCurrent = true;
                         }
-                        else if (romPendingPlaythrough != null)
+                        else if (romPendingPlaythrough != null) // Playthrough from server with the same name as a local pending creation playthrough
                         {
                             // TODO add update for pending push to use the new channel id 
 
@@ -167,8 +190,13 @@ namespace Graviton.Saves
 
                             romPendingPlaythrough.LastSeenRemoteUpdatedAt = playthrough.UpdatedAt;
                             romPendingPlaythrough.LastSeenRemoteAt = DateTimeOffset.UtcNow;
+
+                            await GetSnapshots(romPendingPlaythrough);
+
+                            romPendingPlaythrough.CurrentSnapshot?.IsCurrent = false;
+                            romPendingPlaythrough.Snapshots.FirstOrDefault(x => x.Id == playthrough.CurrentSnapshotId)?.IsCurrent = true;
                         }
-                        else
+                        else // New unknown playthrough from server
                         {
                             var newPlaythrough = new PlaythroughLocal
                             {
@@ -176,11 +204,10 @@ namespace Graviton.Saves
                                 Name = playthrough.Label,
                                 Status = ChannelStatus.Available,
 
-                                OwnerName = $"Graviton ({Environment.MachineName})",
+                                OwnerName = playthrough.Current?.Device?.Name,
 
                                 HeldSnapshotId = null,
                                 HeldHash = null,
-                                UnresolvedBranchId = null,
 
                                 LastSeenRemoteCurrentId = playthrough.Current?.Id,
                                 LastSeenRemoteCurrentCreatedAt = playthrough.Current?.CreatedAt,
@@ -190,6 +217,11 @@ namespace Graviton.Saves
                             };
 
                             rom.Playthroughs.Add(newPlaythrough);
+
+                            await GetSnapshots(newPlaythrough);
+
+                            newPlaythrough.CurrentSnapshot?.IsCurrent = false;
+                            newPlaythrough.Snapshots.FirstOrDefault(x => x.Id == playthrough.CurrentSnapshotId)?.IsCurrent = true;
                         }
                     }
 
@@ -224,7 +256,7 @@ namespace Graviton.Saves
         {
             try
             {
-                var result = await _romMServer.GETAsync($"/api/snapshots?channel_id={playthrough.ChannelId}&device_id={_plugin.Settings.AccountState.DeviceID}");
+                var result = await _romMServer.GETAsync($"/api/snapshots?channel_id={playthrough.ChannelId}");
                 if (result == null)
                 {
                     GravitonNotify.Notify("graviton.get.snapshots.failed", Loc.GetString("GetSnapshotsFailed"), GravitonSeverity.Error);
@@ -238,9 +270,9 @@ namespace Graviton.Saves
                     return false;
                 }
 
-                var deletedSnapshots = playthrough.Snapshots.Where(x => !snapshots.Any(y => y.Id == x.Id));
+                var deletedSnapshots = playthrough.Snapshots.Where(x => !snapshots.Any(y => y.Id == x.Id)).ToList();
 
-                if(deletedSnapshots != null)
+                if(deletedSnapshots.Count > 0)
                 {
                     foreach(var snapshot in deletedSnapshots)
                     {
@@ -257,50 +289,11 @@ namespace Graviton.Saves
 
                     if (playthroughSnapshot != null)
                     {
-                        // TODO update already known snapshot
+                        playthroughSnapshot.Update(snapshot);
                     }
                     else
                     {
-                        LocalSave? save = null;
-
-                        if(snapshot.Save?.Shape == "CARD")
-                        {
-                            save = new LocalCardSave
-                            {
-                                Id = snapshot.Save.Id,
-                                FileName = snapshot.Save.FileName,
-                                FileSize = snapshot.Save.FileSizeBytes,
-                                Format = snapshot.Save.Format,
-                                Type = SaveLayoutTypes.Card,
-                                Hash = snapshot.Save.ContentHash
-                            };
-
-                        }
-                        else if (snapshot.Save != null)
-                        {
-                            save = new LocalSave
-                            {
-                                Id = snapshot.Save.Id,
-                                FileName = snapshot.Save.FileName,
-                                FileSize = snapshot.Save.FileSizeBytes,
-                                Format = snapshot.Save.Format,
-                                Type = snapshot.Save.Shape == "SINGLE" ? SaveLayoutTypes.Single : snapshot.Save.Shape == "MULTI" ? SaveLayoutTypes.Multi : SaveLayoutTypes.Folder,
-                                Hash = snapshot.Save.ContentHash
-                            };
-                        }
-
-                        playthrough.Snapshots.Add(new SnapshotLocal
-                        {
-                            Id = snapshot.Id,
-                            ParentId = snapshot.ParentSnapshotId,
-                            IsPinned = snapshot.IsPinned,
-                            IsPublic = snapshot.IsPublic,
-                            IsHardcore = snapshot.IsHardcore,
-
-                            CreatedAt = snapshot.CreatedAt,
-                            Save = save
-
-                        });
+                        playthrough.Snapshots.Add(SnapshotLocal.Build(snapshot));
                     }
                 }
 
@@ -313,5 +306,237 @@ namespace Graviton.Saves
             }
         }
 
+        public async Task<SnapshotPushResult> PushSnapshot(SnapshotPushRequest request)
+        {
+            var rom = _plugin.ImportedGames.FirstOrDefault(x => x.Key == request.RomId).Value;
+            if (rom == null || rom.ChannelFileId == null)
+                return SnapshotPushResult.Failed;
+
+            var playthrough = rom.Playthroughs.FirstOrDefault(x => x.ChannelId == request.ChannelId);
+            if (playthrough == null)
+                return SnapshotPushResult.Failed;
+
+            var mapping = _plugin.Settings.Mappings.FirstOrDefault(x => x.MappingId == rom.MappingID);
+            if (mapping == null)
+                return SnapshotPushResult.Failed;
+
+            if (!File.Exists(request.StagedPath))
+            {
+                _logger.Error($"Cannot send new snapshot: File not found ({request.StagedPath})");
+                return SnapshotPushResult.Failed;
+            }
+
+            RawClientResponse? response = null;
+
+            // Retry loop
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    response = null;
+
+                    // Backoff delay on retry
+                    if (i != 0)
+                        await Task.Delay(i*200);
+
+                    using (var pushContent = new MultipartFormDataContent())
+                    {
+                        var mainfest = new SnapshotManifest
+                        {
+                            RomFileId = rom.ChannelFileId.Value,
+                            ChannelId = request.ChannelId,
+                            Label = request.ChannelPendingCreate ? request.ChannelLabel : null,
+
+                            ExpectedCurrentId = request.ExpectedCurrentId,
+                            ParentSnapshotId = request.ParentSnapshotId,
+
+                            Emulator = mapping.EmulatorSaveName,
+                            Core = mapping.CoreSaveName,
+
+                            Save = new ManifestSave
+                            {
+                                Hash = request.ContentHash,
+                                Shape = request.Shape,
+                                Format = request.Format
+                            }
+                        };
+
+                        pushContent.Add(new StringContent(JsonSerializer.Serialize(mainfest), Encoding.UTF8), "manifest");
+
+                        pushContent.Add(new StreamContent(File.OpenRead(request.StagedPath)), "save", Path.GetFileName(request.StagedPath));
+
+                        if (!string.IsNullOrEmpty(request.ScreenshotPath) && File.Exists(request.ScreenshotPath))
+                        {
+                            var screenshotData = File.ReadAllBytes(request.ScreenshotPath);
+                            pushContent.Add(new ByteArrayContent(screenshotData), "save_screenshot", Path.GetFileName(request.ScreenshotPath));
+                        }
+
+                        response = await _romMServer.RawPOSTAsync($"/api/snapshots?device_id={_plugin.Settings.AccountState.DeviceID}", pushContent);
+                        if (response == null)
+                            throw new Exception("Server responded with null");
+
+
+                        if (response.Status == HttpStatusCode.OK || response.Status == HttpStatusCode.Created || response.Status == HttpStatusCode.Conflict)
+                        {
+                            return await SavePushResponse(rom, playthrough, response, request.ContentHash);
+                        }
+                        else if (response.Status == HttpStatusCode.BadRequest)
+                        {
+                            _logger.Error($"Failed to push snapshot to server: Server responded with '400 Bad Request' - {await response.Content.ReadAsStringAsync()}");
+                            return SnapshotPushResult.Rejected;
+                        }
+                        else if (response.Status == HttpStatusCode.Forbidden || response.Status == HttpStatusCode.Unauthorized)
+                        {
+                            _logger.Error($"Failed to push snapshot to server: Server responded with '{response.Status}' - Check server connection or auth details");
+                            return SnapshotPushResult.Failed;
+                        }
+                        else if (response.Status == HttpStatusCode.NotFound || response.Status == HttpStatusCode.UnprocessableContent || response.Status == HttpStatusCode.RequestEntityTooLarge)
+                        {
+                            var detail = await response.Content.ReadAsStringAsync();
+
+                            _logger.Error($"Failed to push snapshot to server: Server rejected with '{response.Status}'\n{detail}");
+
+                            if (detail.Contains("a new channel needs a label"))
+                                return SnapshotPushResult.ChannelMissing;
+
+                            return SnapshotPushResult.Rejected;
+                        }
+                        else if (((int)response.Status >= 500 && (int)response.Status < 600) || response.Status == HttpStatusCode.RequestTimeout || response.Status == HttpStatusCode.TooManyRequests)
+                        {
+                            throw new Exception($"Server responded with '{response.Status}' - Try {i}: Retrying!");
+                        }
+                        else
+                        {
+                            _logger.Error($"Failed to push snapshot to server: Server responded with '{response.Status}'");
+                            return SnapshotPushResult.ServerError;
+                        }
+                            
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error($"Failed to push the snapshot to the server: {ex}");
+                }
+            }
+
+            if (response == null)
+                return SnapshotPushResult.ServerOffline;
+
+            return SnapshotPushResult.ServerError; 
+        }
+
+        private async Task<SnapshotPushResult> SavePushResponse(RomMRomLocal rom, PlaythroughLocal playthrough, RawClientResponse response, string contentHash)
+        {
+            try
+            {
+                if (response.Status == HttpStatusCode.OK || response.Status == HttpStatusCode.Created)
+                {
+                    var responseContent = await response.Content.ReadAsStringAsync();
+
+                    var result = JsonSerializer.Deserialize<RomMSnapshot>(responseContent);
+                    if (result == null)
+                        throw new Exception($"Failed to deserialize server response - {responseContent}");
+
+                    playthrough.CurrentSnapshot?.IsCurrent = false;
+
+                    var snapshot = playthrough.Snapshots.FirstOrDefault(x => x.Id == result.Id);
+
+                    if (snapshot == null)
+                    {
+                        snapshot = SnapshotLocal.Build(result!);
+                        playthrough.Snapshots.Add(snapshot);
+                    }
+                    else
+                    {
+                        snapshot.Update(result);
+                    }
+
+                    snapshot.IsCurrent = true;
+
+                    playthrough.ChannelId = result.ChannelId;
+                    playthrough.HeldSnapshotId = snapshot.Id;
+                    playthrough.HeldHash = contentHash;
+                    playthrough.Status = ChannelStatus.Available;
+
+                    rom.Save();
+
+                    if (response.Status == HttpStatusCode.OK)
+                        return SnapshotPushResult.Unchanged;
+
+                    return SnapshotPushResult.Success;
+
+                }
+                else if (response.Status == HttpStatusCode.Conflict)
+                {
+                    var responseContent = await response.Content.ReadAsStringAsync();
+
+                    var result = JsonSerializer.Deserialize<RomMSnapshotConflict>(responseContent);
+                    if (result == null)
+                        throw new Exception($"Failed to deserialize server response - {responseContent}");
+
+                    if (result.HardcoreDowngrade ?? false)
+                    {
+                        _logger.Warn("Server returned hardcore downgrade, skipping snapshot changes");
+                        return SnapshotPushResult.Rejected;
+                    }
+
+                    _logger.Warn($"A branch was created for {playthrough.Name} - {rom.Name} - Reason: {result.Reason}");
+
+                    playthrough.CurrentSnapshot?.IsCurrent = false;
+
+                    var currentSnapshot = playthrough.Snapshots.FirstOrDefault(x => x.Id == result.Current?.Id);
+                    var branchSnapshot = playthrough.Snapshots.FirstOrDefault(x => x.Id == result.Branch?.Id);
+
+                    if (result.Current != null)
+                    {
+                        if (currentSnapshot != null)
+                        {
+                            currentSnapshot.Update(result.Current);
+                            currentSnapshot.IsCurrent = true;
+                        }
+                        else
+                        {
+                            currentSnapshot = SnapshotLocal.Build(result.Current);
+                            currentSnapshot.IsCurrent = true;
+
+                            playthrough.Snapshots.Add(currentSnapshot);
+                        }
+
+                        playthrough.ChannelId = result.Current.ChannelId;
+                    }
+
+                    if (result.Branch != null)
+                    {
+                        if (branchSnapshot != null)
+                        {
+                            branchSnapshot.Update(result.Branch);
+                            branchSnapshot.IsCurrent = false;
+                        }
+                        else
+                        {
+                            branchSnapshot = SnapshotLocal.Build(result.Branch);
+                            branchSnapshot.IsCurrent = false;
+
+                            playthrough.Snapshots.Add(branchSnapshot);
+                        }
+
+                        playthrough.HeldSnapshotId = branchSnapshot.Id;
+                        playthrough.HeldHash = contentHash;
+                    }
+
+                    playthrough.Status = ChannelStatus.Available;
+
+                    rom.Save();
+                    return SnapshotPushResult.Branched;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error($"Failed to store result - {ex}");
+                return SnapshotPushResult.LocalStoreFailed;
+            }
+
+            return SnapshotPushResult.LocalStoreFailed;
+        }
     }
 }

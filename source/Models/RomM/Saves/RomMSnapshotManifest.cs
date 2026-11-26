@@ -8,7 +8,7 @@ namespace Graviton.Models.RomM.Saves
         public int RomFileId { get; set; }
 
         [JsonPropertyName("channel_id")] 
-        public string ChannelId { get; set; } = "";
+        public string? ChannelId { get; set; } = "";
 
         [JsonPropertyName("label")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] 
         public string? Label { get; set; }

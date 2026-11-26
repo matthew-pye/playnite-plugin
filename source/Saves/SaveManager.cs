@@ -4,14 +4,14 @@ using System.IO;
 
 namespace Graviton.Saves
 {
-    public class SaveFileManager
+    public class SaveManager
     {
         private IGravitonContext _plugin;
         private GravitonLogger _logger;
 
         private string _backupPath;
 
-        internal SaveFileManager(IGravitonContext plugin, GravitonLogger logger) 
+        internal SaveManager(IGravitonContext plugin, GravitonLogger logger) 
         {
             _plugin = plugin;
             _logger = logger;

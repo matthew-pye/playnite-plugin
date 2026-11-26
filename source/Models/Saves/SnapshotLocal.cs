@@ -1,25 +1,33 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
+using Graviton.Models.RomM.Saves;
+
 using Playnite;
 
 using System.Text.Json.Serialization;
 
 namespace Graviton.Models.Saves
 {
-
     public partial class SnapshotLocal : ObservableObject
     {
         public int Id { get; set; }
         public int? ParentId { get; set; }
+
+        [ObservableProperty] private bool _isCurrent;
         [ObservableProperty] private bool _isPinned;
         [ObservableProperty] private bool _isPublic;
         [ObservableProperty] private bool _isHardcore;
 
-        [ObservableProperty] private bool _isLocalCurrent;
+        [ObservableProperty] private string? _kind;
 
-        public DateTimeOffset? CreatedAt { get; set; }
+        [ObservableProperty] private string? _deviceName;
 
-        public LocalSave? Save { get; set; }
+        [ObservableProperty] private DateTimeOffset? _createdAt;
+
+        public int? SaveID { get; set; }
+        public string? SaveShape { get; set; }
+        public string? SaveFormat { get; set; }
+        public string? SaveHash { get; set; }
 
         [JsonIgnore]
         public string FormattedCreatedAt
@@ -47,6 +55,51 @@ namespace Graviton.Models.Saves
 
                 return Playnite.Loc.GetString("TimeDaysAgo", ("Count", daysAgo));
             }
+        }
+
+        public void Update(RomMSnapshot snapshot)
+        {
+            Id = snapshot.Id;
+            ParentId = snapshot.ParentSnapshotId;
+            IsPinned = snapshot.IsPinned;
+            IsPublic = snapshot.IsPublic;
+            IsHardcore = snapshot.IsHardcore;
+
+            Kind = snapshot.Kind;
+
+            CreatedAt = snapshot.CreatedAt;
+
+            SaveID = snapshot.Save?.Id;
+            SaveShape = snapshot.Save?.Shape;
+            SaveFormat = snapshot.Save?.Format;
+            SaveHash = snapshot.Save?.ContentHash;
+
+            DeviceName = snapshot.Device?.Name;
+
+        }
+
+        public static SnapshotLocal Build(RomMSnapshot snapshot)
+        {
+            return new SnapshotLocal
+            {
+                Id = snapshot.Id,
+                ParentId = snapshot.ParentSnapshotId,
+
+                IsPinned = snapshot.IsPinned,
+                IsPublic = snapshot.IsPublic,
+                IsHardcore = snapshot.IsHardcore,
+
+                Kind = snapshot.Kind,
+
+                CreatedAt = snapshot.CreatedAt,
+
+                SaveID = snapshot.Save?.Id,
+                SaveShape = snapshot.Save?.Shape,
+                SaveFormat = snapshot.Save?.Format,
+                SaveHash = snapshot.Save?.ContentHash,
+
+                DeviceName = snapshot.Device?.Name
+            };
         }
     }
 }
