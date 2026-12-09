@@ -17,10 +17,10 @@ internal static class GravitonSiblingMerger
                 try
                 {
 
-                    if (!plugin.ImportedGames.ContainsKey($"{ROM.Id}") || string.IsNullOrEmpty(plugin.ImportedGames[$"{ROM.Id}"].PlayniteID))
+                    if (!plugin.ImportedGames.ContainsKey(ROM.Id) || string.IsNullOrEmpty(plugin.ImportedGames[ROM.Id].PlayniteID))
                     continue;
 
-                    var game = GravitonPlugin.PlayniteApi.Library.Games.Get(plugin.ImportedGames[$"{ROM.Id}"].PlayniteID!);
+                    var game = GravitonPlugin.PlayniteApi.Library.Games.Get(plugin.ImportedGames[ROM.Id].PlayniteID!);
                     if (game == null)
                         continue;
 
@@ -35,9 +35,9 @@ internal static class GravitonSiblingMerger
                                 continue;
 
                             // Check to see if sibling has been imported
-                            if (plugin.ImportedGames.ContainsKey($"{siblingROM.Id}") && !string.IsNullOrEmpty(plugin.ImportedGames[$"{siblingROM.Id}"].PlayniteID))
+                            if (plugin.ImportedGames.ContainsKey(siblingROM.Id) && !string.IsNullOrEmpty(plugin.ImportedGames[siblingROM.Id].PlayniteID))
                             {
-                                var siblingGame = GravitonPlugin.PlayniteApi.Library.Games.Get(plugin.ImportedGames[$"{siblingROM.Id}"].PlayniteID!)!;
+                                var siblingGame = GravitonPlugin.PlayniteApi.Library.Games.Get(plugin.ImportedGames[siblingROM.Id].PlayniteID!)!;
                                 SiblingROMs.Add((siblingROM, siblingGame));
                             }
                         }

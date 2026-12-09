@@ -18,6 +18,8 @@ namespace Graviton.Models.Saves
 
     public partial class PlaythroughLocal : ObservableObject
     {
+        public Guid LocalID { get; set; } = Guid.NewGuid();
+
         public string ChannelId { get; set; } = Guid.NewGuid().ToString();
         [ObservableProperty] private string _name = "default";
         [ObservableProperty] private bool _isActive;
@@ -32,6 +34,8 @@ namespace Graviton.Models.Saves
         public string? HeldHash { get; set; }
 
         public string? OwnerName { get; set; }
+
+        public List<string> SavePaths { get; set; } = new();
 
         // [JsonIgnore]
         // public string? FullScreenshotPath => $"{GravitonPlugin.Instance.Settings.Host}{ScreenshotPath}"

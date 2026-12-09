@@ -240,7 +240,7 @@ namespace Graviton.Install
                 if (_plugin.DownloadQueueController?.IsDownloading(Convert.ToBase64String(Encoding.UTF8.GetBytes(request.Id))) ?? false)
                     return;
 
-                if (_plugin.ImportedGames.TryGetValue(request.RomId.ToString(), out RomMRomLocal? localROM))
+                if (_plugin.ImportedGames.TryGetValue((int)request.RomId, out RomMRomLocal? localROM))
                 {
                     if (request.fileIDs == null || request.fileIDs.Count == 0)
                         throw new Exception("Remote install request contains no files");
@@ -385,7 +385,7 @@ namespace Graviton.Install
             }
 
             if (!GravitonPlugin.Instance.ImportedGames.ContainsKey(request.GameID))
-                throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID ?? "")));
+                throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID)));
 
             var localROM = GravitonPlugin.Instance.ImportedGames[request.GameID];
             var game = GravitonPlugin.PlayniteApi.Library.Games.Get(localROM.PlayniteID ?? "");
@@ -500,7 +500,7 @@ namespace Graviton.Install
             {
                 InstallType = InstallType.Remote,
                 ID = ID,
-                GameID = romMLocal.Id.ToString(),
+                GameID = romMLocal.Id,
                 DownloadPath = tempPath,
                 InstallDir = installDir,
                 DownloadURL = downloadURL

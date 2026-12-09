@@ -30,9 +30,9 @@ namespace Graviton.Play
 
         public async Task<List<PlayController>> GetPlayActionsAsync(GetPlayActionsArgs args)
         {
-            if (args.Game.LibraryId == GravitonPlugin.Id && _plugin.ImportedGames.ContainsKey(args.Game.LibraryGameId ?? "-1"))
+            if (args.Game.LibraryId == GravitonPlugin.Id && _plugin.ImportedGames.ContainsKey(int.Parse(args.Game.LibraryGameId ?? "-1")))
             {
-                var mapping = _plugin.Settings.Mappings.FirstOrDefault(x => x.MappingId == _plugin.ImportedGames[args.Game.LibraryGameId!].MappingID);
+                var mapping = _plugin.Settings.Mappings.FirstOrDefault(x => x.MappingId == _plugin.ImportedGames[int.Parse(args.Game.LibraryGameId ?? "-1")].MappingID);
                 if (mapping == null)
                 {
                     GravitonNotify.Notify("graviton.play.nomapping", Loc.GetString("PlayMappingNotFound"), GravitonSeverity.Error);
@@ -115,7 +115,7 @@ namespace Graviton.Play
             // Specific check for PS3 mappings
             if (isPS3Mapping)
             {
-                if (!_plugin.ImportedGames.TryGetValue(args.Game.LibraryGameId!, out var rom))
+                if (!_plugin.ImportedGames.TryGetValue(int.Parse(args.Game.LibraryGameId ?? "-1"), out var rom))
                     return [];
                 
 
@@ -161,25 +161,27 @@ namespace Graviton.Play
 
         private List<string>? GetPossibleLaunchFiles(Game game, HashSet<string> fileTypes)
         {
-            if (File.Exists(_plugin.ImportedGames[game.LibraryGameId!].InstalledPath))
+            var id = int.Parse(game.LibraryGameId ?? "-1");
+
+            if (File.Exists(_plugin.ImportedGames[id].InstalledPath))
             {
                 // Check if installed game is supported by the selected emulator
-                if (fileTypes.Any(x => _plugin.ImportedGames[game.LibraryGameId!].InstalledPath!.EndsWith(x.Contains('.') ? x : $".{x}", StringComparison.OrdinalIgnoreCase)))
+                if (fileTypes.Any(x => _plugin.ImportedGames[id].InstalledPath!.EndsWith(x.Contains('.') ? x : $".{x}", StringComparison.OrdinalIgnoreCase)))
                 {
-                    return new List<string> { _plugin.ImportedGames[game.LibraryGameId!].InstalledPath! };
+                    return new List<string> { _plugin.ImportedGames[id].InstalledPath! };
                 }
 
                 // Check to see if emulator supports no extention and if the installed game has no extention
-                if(fileTypes.Contains("\u003Cnone\u003E") && string.IsNullOrEmpty(Path.GetExtension(_plugin.ImportedGames[game.LibraryGameId!].InstalledPath!)))
+                if(fileTypes.Contains("\u003Cnone\u003E") && string.IsNullOrEmpty(Path.GetExtension(_plugin.ImportedGames[id].InstalledPath!)))
                 {
-                    return new List<string> { _plugin.ImportedGames[game.LibraryGameId!].InstalledPath! };
+                    return new List<string> { _plugin.ImportedGames[id].InstalledPath! };
                 }
 
                 GravitonNotify.Notify("graviton.getromfiles.unsupported", Loc.GetString("InstalledFileUnsupported"), GravitonSeverity.Error);
                 _logger.Info($"Emulator only supports {string.Join(", ", fileTypes)} file extentions");
                 return null;
             }
-            else if (_plugin.ImportedGames[game.LibraryGameId!].IsInstalledPathDirectory && Directory.Exists(_plugin.ImportedGames[game.LibraryGameId!].InstalledPath))
+            else if (_plugin.ImportedGames[id].IsInstalledPathDirectory && Directory.Exists(_plugin.ImportedGames[id].InstalledPath))
             {
                 // Scan all files in a directory for files that are supported by the emulator
                 List<string> roms;
@@ -187,12 +189,12 @@ namespace Graviton.Play
                 // If supported filetypes contains <none> check for extention with scan
                 if (fileTypes.Contains("\u003Cnone\u003E"))
                 {
-                    roms = Directory.EnumerateFiles(_plugin.ImportedGames[game.LibraryGameId!].InstalledPath!, "*.*", SearchOption.AllDirectories)
+                    roms = Directory.EnumerateFiles(_plugin.ImportedGames[id].InstalledPath!, "*.*", SearchOption.AllDirectories)
                         .Where(x => fileTypes.Any(y => x.EndsWith($".{y}", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(Path.GetExtension(x)))).ToList();
                 }
                 else
                 {
-                    roms = Directory.EnumerateFiles(_plugin.ImportedGames[game.LibraryGameId!].InstalledPath!, "*.*", SearchOption.AllDirectories)
+                    roms = Directory.EnumerateFiles(_plugin.ImportedGames[id].InstalledPath!, "*.*", SearchOption.AllDirectories)
                         .Where(x => fileTypes.Any(y => x.EndsWith($".{y}", StringComparison.OrdinalIgnoreCase))).ToList();
                 }
 

@@ -20,7 +20,7 @@ namespace Graviton.GameEdit
             _playniteAPI = playniteAPI;
             _logger = logger;
 
-            plugin.ImportedGames.TryGetValue(game.LibraryGameId ?? "-1", out _game);
+            plugin.ImportedGames.TryGetValue(int.Parse(game.LibraryGameId ?? "-1"), out _game);
 
         }
 

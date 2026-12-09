@@ -63,7 +63,7 @@ namespace Graviton.Install
 
                 DownloadRequest? previousInstall = null;
 
-                var localROM = _plugin.ImportedGames[Game.LibraryGameId!];
+                var localROM = _plugin.ImportedGames[int.Parse(Game.LibraryGameId ?? "-1")];
                 await InstallUpdateDLC.RefreshCandidates(GameData.Mapping!, rom, localROM);
 
                 if (GameData.Mapping?.UpdateInstallStyle != InstallStyles.None)

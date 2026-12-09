@@ -46,7 +46,7 @@ namespace Graviton.Install
             DownloadRequestBackup backup = new()
             {
                 InstallType = InstallType.UpdateDLC,
-                GameID = installInfo.Id.ToString(),
+                GameID = installInfo.Id,
                 ID = reqID,
                 DownloadPath = Path.Combine(GravitonPlugin.Instance.PluginDataPath, "temp", reqID, candidateFilename),
 
@@ -67,7 +67,7 @@ namespace Graviton.Install
             foreach (var request in requests)
             {
                 if (!GravitonPlugin.Instance.ImportedGames.ContainsKey(request.GameID))
-                    throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID ?? "")));
+                    throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID)));
 
                 var localROM = GravitonPlugin.Instance.ImportedGames[request.GameID];
                 var mapping = GravitonPlugin.Instance.Settings.Mappings.FirstOrDefault(x => x.MappingId == localROM.MappingID);
@@ -159,7 +159,7 @@ namespace Graviton.Install
                 DownloadRequestBackup backup = new()
                 {
                     InstallType = InstallType.UpdateDLC,
-                    GameID = GameData.Id.ToString(),
+                    GameID = GameData.Id,
                     ID = reqID,
                     DownloadPath = Path.Combine(_plugin.PluginDataPath, "temp", reqID, candidateFilename),
 

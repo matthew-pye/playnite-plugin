@@ -3,6 +3,7 @@
     public class SnapshotPushRequest
     {
         public int RomId { get; set; }
+        public Guid LocalPlaythroughId { get; set; }
         public string? ChannelId { get; set; } = Guid.NewGuid().ToString();
         public string ChannelLabel { get; set; } = "";
         public bool ChannelPendingCreate { get; set; } = false;
@@ -12,6 +13,7 @@
         public int? ParentSnapshotId { get; set; }
 
         public string StagedPath { get; set; } = "";
+        public string BackupPath { get; set; } = "";
         public string ContentHash { get; set; } = "";
         public string Shape { get; set; } = "SINGLE";  
         public string Format { get; set; } = "native";  
@@ -21,6 +23,9 @@
 
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         
+        // public string? LastError { get; set; }
+        // public int? tries { get; set; }
+
     }
 
     public enum SnapshotPushResult

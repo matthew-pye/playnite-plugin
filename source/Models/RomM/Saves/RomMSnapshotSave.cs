@@ -31,6 +31,9 @@ namespace Graviton.Models.RomM.Saves
         [JsonPropertyName("core")] 
         public string? Core { get; set; }
 
+        [JsonPropertyName("download_path")]
+        public string? DownloadPath { get; set; }
+
     }
     
 }

@@ -11,7 +11,7 @@
     {
         public InstallType InstallType { get; set; }
 
-        public string GameID { get; set; } = "";
+        public int GameID { get; set; } = -1;
         public string ID { get; set; } = "";
         public string DownloadPath { get; set; } = "";
         public string InstallDir { get; set; } = "";

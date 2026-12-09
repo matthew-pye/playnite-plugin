@@ -30,7 +30,7 @@ namespace Graviton.Play
         private EmulatorMapping? Mapping;
         private IReadOnlyDictionary<string, object>? StartProperties;
 
-        public string? GameID;
+        public int? GameID;
 
         public bool IsAGameRunning { get; private set; } = false;
 
@@ -47,7 +47,7 @@ namespace Graviton.Play
         public async Task GameStarting(OnGameStartingEventArgs args)
         {
             // Set GameID
-            var gameID = args.Game.LibraryGameId;
+            var gameID = int.Parse(args.Game.LibraryGameId ?? "-1");
 
             if (IsAGameRunning)
             {
@@ -58,7 +58,7 @@ namespace Graviton.Play
 
             GameID = gameID;
 
-            if (string.IsNullOrEmpty(gameID))
+            if (GameID == null || GameID == -1)
             {
                 GravitonNotify.Notify("graviton.gameID.isEmpty", Loc.GetString("GameIDMissing"), GravitonSeverity.Error);
                 args.CancelStartup = true;
@@ -136,7 +136,7 @@ namespace Graviton.Play
 
         public async Task GameStarted(OnGameStartedEventArgs args)
         {
-            if (!IsAGameRunning || args.StartingArgs.Game.LibraryGameId != GameID)
+            if (!IsAGameRunning || int.Parse(args.StartingArgs.Game.LibraryGameId ?? "-1") != GameID)
                 return;
 
             if (ROM == null)
@@ -174,7 +174,7 @@ namespace Graviton.Play
 
             // Start activity session on RomM
             if (_plugin.Settings.KeepStatusSynced)
-                _ = _plugin.StatusController?.StartActivityHeartbeat(GameID!);
+                _ = _plugin.StatusController?.StartActivityHeartbeat(GameID ?? -1);
 
             // Start screenshot capture for save screenshots
             //if (ROM.LocalSave != null && _plugin.Settings.CaptureScreenshots)
@@ -200,7 +200,7 @@ namespace Graviton.Play
         {
             var stoppedTime = DateTime.UtcNow;
 
-            if (!IsAGameRunning || args.StartingArgs.Game.LibraryGameId != GameID)
+            if (!IsAGameRunning || int.Parse(args.StartingArgs.Game.LibraryGameId ?? "-1") != GameID)
                 return;
 
             IsAGameRunning = false;

@@ -138,7 +138,7 @@ namespace Graviton.Install
             // Skip download if the game is already installed
             if (!GameData.HasMultipleFiles && File.Exists(Path.Combine(installDir, GameData.FileName)))
             {
-                _plugin.ImportedGames.TryGetValue(game.LibraryGameId ?? "", out var romMLocal);
+                _plugin.ImportedGames.TryGetValue(int.Parse(game.LibraryGameId ?? "-1"), out var romMLocal);
                 if (romMLocal == null)
                     throw new Exception(Loc.GetString("InstallROMDataMissing"));
 
@@ -173,7 +173,7 @@ namespace Graviton.Install
                 OnDownloadComplete = async (item, req) =>
                 {
 
-                    GravitonPlugin.Instance.ImportedGames.TryGetValue(Game.LibraryGameId ?? "", out var romMLocal);
+                    GravitonPlugin.Instance.ImportedGames.TryGetValue(int.Parse(Game.LibraryGameId ?? "-1"), out var romMLocal);
                     if (romMLocal == null)
                         throw new Exception(Loc.GetString("InstallROMDataMissing"));
 
@@ -244,7 +244,7 @@ namespace Graviton.Install
             {
                 InstallType = InstallType.BaseGame,
                 ID = req.Id,
-                GameID = GameData.Id.ToString(),
+                GameID = GameData.Id,
                 DownloadPath = tempPath,
                 InstallDir = installDir
             };
@@ -271,7 +271,7 @@ namespace Graviton.Install
         internal async Task RecoverBaseGameDownload(DownloadRequestBackup request)
         {
             if (!GravitonPlugin.Instance.ImportedGames.ContainsKey(request.GameID))
-                throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID ?? "")));
+                throw new Exception(Loc.GetString("InstallGameIdNotFound", ("GameID", request.GameID)));
 
             var localROM = GravitonPlugin.Instance.ImportedGames[request.GameID];
             var mapping = GravitonPlugin.Instance.Settings.Mappings.FirstOrDefault(x => x.MappingId == localROM.MappingID);

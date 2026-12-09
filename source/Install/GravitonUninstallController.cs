@@ -29,7 +29,7 @@ namespace Graviton.Install.Downloads
         {
             try
             {
-                _plugin.ImportedGames.TryGetValue(Game.LibraryGameId ?? "", out var romMLocal);
+                _plugin.ImportedGames.TryGetValue(int.Parse(Game.LibraryGameId ?? "-1"), out var romMLocal);
                 if (romMLocal == null || romMLocal.InstalledPath == null)
                     throw new Exception(Loc.GetString("InstallROMDataMissing"));
 

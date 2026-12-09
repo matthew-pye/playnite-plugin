@@ -233,10 +233,10 @@ namespace Graviton.Saves
                     }
 
                     // TODO: Check if current save for current playthrough is in sync
-                    //if(rom.CurrentSave.)
-                    //{
-                    //
-                    //}
+                    if(rom.ActivePlaythrough?.HeldSnapshotId != rom.ActivePlaythrough?.CurrentSnapshot?.Id)
+                    {
+                        
+                    }
 
                     if (SaveROMs)
                         rom.Save();
@@ -304,6 +304,71 @@ namespace Graviton.Saves
                 _logger.Error($"Failed to get snapshots for channel {playthrough.ChannelId}: {ex}");
                 return false;
             }
+        }
+
+        public async Task<(string path, string hash)?> TryPullCardSnapshot(SnapshotLocal snapshot)
+        {
+            // TODO: Add card save downloading
+            return null;
+        }
+
+        public async Task<(string path, string hash)?> TryPullSnapshot(SnapshotLocal snapshot)
+        {
+            if(string.IsNullOrWhiteSpace(snapshot.SaveDownloadURL))
+            {
+                _logger.Error("");
+                return null;
+            }
+
+            var fullDownloadURL = $"{snapshot.SaveDownloadURL}&device_id={_plugin.Settings.AccountState.DeviceID}&optimistic=false";
+
+            // FIXME: This should probably check to see if the folder already exists and should keep creating a new guid until one doesn't collide
+            //        but can be added later as the likly hood of guid crash is very low
+            var temppath = Path.Combine(_plugin.PluginDataPath, "temp", Guid.NewGuid().ToString());
+            Directory.CreateDirectory(temppath);
+
+            RawClientResponse? response = null;
+
+            // Retry loop
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    response = null;
+
+                    // Backoff delay on retry
+                    if (i != 0)
+                        await Task.Delay(i * 200);
+
+                    response = await _romMServer.RawGETAsync(fullDownloadURL);
+
+                    if (response == null)
+                        throw new Exception("Null response from the server (Timed out?)");
+
+                    if(response.Status != HttpStatusCode.OK)
+                    {
+                        // TODO download save into temp path
+
+                        string? contentHash = await GravitonHelper.GenerateContentHash(temppath);
+                        if (string.IsNullOrWhiteSpace(contentHash))
+                            throw new Exception("Couldn't generate hash for downloaded save!");
+
+                        var downloadedData = new { device_id = _plugin.Settings.AccountState.DeviceID, content_hash = contentHash };
+                        
+                        await _romMServer.PUTAsync($"/api/saves/{snapshot.SaveID}/downloaded", downloadedData);
+
+                        return (temppath, contentHash);
+                    }
+
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error($"Failed to pull the snapshot from the server: {ex}");
+                }
+            }
+
+            Directory.Delete(temppath, true);
+            return null;
         }
 
         public async Task<SnapshotPushResult> PushSnapshot(SnapshotPushRequest request)

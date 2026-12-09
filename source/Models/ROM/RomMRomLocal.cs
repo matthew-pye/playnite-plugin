@@ -88,7 +88,7 @@ namespace Graviton.Models.ROM
             toSave.Name = ROM.Name ?? "Unknown Game";
             toSave.SHA1 = ROM.SHA1;
             toSave.HasMultipleFiles = ROM.HasMultipleFiles;
-            toSave.PlayniteID = string.IsNullOrEmpty(PlayniteID) ? GravitonPlugin.Instance.ImportedGames[$"{ROM.Id}"].PlayniteID : PlayniteID;
+            toSave.PlayniteID = string.IsNullOrEmpty(PlayniteID) ? GravitonPlugin.Instance.ImportedGames[ROM.Id].PlayniteID : PlayniteID;
 
             toSave.TitleID = ROM.TitleID;
             toSave.SaveTarget = ROM.SaveTarget;
@@ -188,10 +188,10 @@ namespace Graviton.Models.ROM
                 // Write data to file
                 File.WriteAllText($"{plugin.PluginDataPath}/Games/{Id}.json", JsonSerializer.Serialize(this));
 
-                if (plugin.ImportedGames.ContainsKey($"{Id}"))
-                    plugin.ImportedGames[$"{Id}"] = this;       
+                if (plugin.ImportedGames.ContainsKey(Id))
+                    plugin.ImportedGames[Id] = this;       
                 else
-                    plugin.ImportedGames.TryAdd($"{Id}", this);
+                    plugin.ImportedGames.TryAdd(Id, this);
 
             }
             catch (Exception ex)

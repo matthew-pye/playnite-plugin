@@ -244,23 +244,17 @@ namespace Graviton.Status
             await _romMServer.PUTAsync($"/api/roms/{id}/props", props);
         }
 
-        public async Task StartActivityHeartbeat(string GameID)
+        public async Task StartActivityHeartbeat(int GameID)
         {
             _heartbeatCts?.Cancel();
             _heartbeatCts = new CancellationTokenSource();
             var token = _heartbeatCts.Token;
 
-            if (!GravitonHelper.TryParseGameID(GameID, out var id))
-            {
-                GravitonNotify.Notify("graviton.update.status.failed", Loc.GetString("GameIDParseFailed", ("GameID", GameID)), GravitonSeverity.Error);
-                return;
-            }
-
             try
             {
                 while (!token.IsCancellationRequested)
                 {
-                    var heartbeat = new { rom_id = id, device_id = _plugin.Settings.AccountState.DeviceID };
+                    var heartbeat = new { rom_id = GameID, device_id = _plugin.Settings.AccountState.DeviceID };
                     await _romMServer.POSTAsync("/api/activity/heartbeat", heartbeat);
                     await Task.Delay(5000, token);
                 }

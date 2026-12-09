@@ -84,8 +84,8 @@ namespace Graviton.Import
                 List<EmulatorMapping> processedMappings = new();
 
                 List<Game> games = new List<Game>();
-                List<string> proccessedgames = new List<string>();
-                Task<(List<Game> NewGames, List<string> ProcessedGames)>? task = null;
+                List<int> proccessedgames = new List<int>();
+                Task<(List<Game> NewGames, List<int> ProcessedGames)>? task = null;
 
                 // Pull ROM data for each enabled mapping and add the games to playnite
                 foreach (var mapping in enabledMappings)
@@ -168,7 +168,7 @@ namespace Graviton.Import
             }
         }
 
-        internal async Task RemoveMissingGames(List<string> ImportedGames, List<EmulatorMapping> processedMappings)
+        internal async Task RemoveMissingGames(List<int> ImportedGames, List<EmulatorMapping> processedMappings)
         {
             _logger.Info($"Started removeal of games that weren't imported");
 
@@ -179,8 +179,7 @@ namespace Graviton.Import
                 if (ImportedGames.Contains(game.Key))
                     continue;
 
-                if (!GravitonHelper.TryParseGameID(game.Key, out var id))
-                    continue;
+                var id = game.Key;
 
                 if (File.Exists($"{_plugin.PluginDataPath}/Games/{id}.json"))
                 {

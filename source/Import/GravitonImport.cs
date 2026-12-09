@@ -47,7 +47,7 @@ namespace Graviton.Import
         }
 
         // Main library import functions
-        public async Task<(List<Game> NewGames, List<string> ProcessedGames)> ProcessData(List<RomMRom> roms, List<RomMCollection>? collections = null, List<RomMCollection>? smartCollections = null, List<RomMPlaySession>? sessions = null)
+        public async Task<(List<Game> NewGames, List<int> ProcessedGames)> ProcessData(List<RomMRom> roms, List<RomMCollection>? collections = null, List<RomMCollection>? smartCollections = null, List<RomMPlaySession>? sessions = null)
         {
             _roms = roms;
             _collections = collections;
@@ -60,7 +60,7 @@ namespace Graviton.Import
             _logger?.Trace($"Started processing roms for {_mapping.MappingId}");
 
             var games = new List<Game>();
-            List<string> ImportedGamesIDs = new List<string>();
+            List<int> ImportedGamesIDs = new List<int>();
 
             // Process ROMs
             foreach (var ROM in _roms)
@@ -68,7 +68,7 @@ namespace Graviton.Import
                 if (_args.CancelToken.IsCancellationRequested)
                     break;
 
-                string gameID = $"{ROM.Id}";
+                int gameID = ROM.Id;
                 try
                 {
                     if (gameID == null)
@@ -289,7 +289,7 @@ namespace Graviton.Import
 
         }
 
-        private async Task<(string gameID, Game? newGame)?> ProcessROM(RomMRom ROM, string gameID)
+        private async Task<(int gameID, Game? newGame)?> ProcessROM(RomMRom ROM, int gameID)
         {
             // Skip if ROM has no filename
             if (string.IsNullOrEmpty(ROM.FileName))
@@ -317,7 +317,7 @@ namespace Graviton.Import
             }
         }
 
-        private async Task<(string gameID, Game? newGame)?> UpdateGame(RomMRom ROM, string gameID)
+        private async Task<(int gameID, Game? newGame)?> UpdateGame(RomMRom ROM, int gameID)
         {
             _logger?.Trace($"Updating previously imported game ({ROM.Id})");
 
@@ -326,7 +326,7 @@ namespace Graviton.Import
             // Try to recover imported game
             if (game == null)
             {
-                game = _playniteAPI.Library.Games.FirstOrDefault(x => x.LibraryId == GravitonPlugin.Id && x.LibraryGameId == gameID);
+                game = _playniteAPI.Library.Games.FirstOrDefault(x => x.LibraryId == GravitonPlugin.Id && int.Parse(x.LibraryGameId ?? "-1") == gameID);
 
                 if (game == null)
                 {
@@ -425,7 +425,7 @@ namespace Graviton.Import
             return new(gameID, null);
         }
 
-        private async Task<(string gameID, Game? newGame)?> ImportNewGame(RomMRom ROM, string gameID)
+        private async Task<(int gameID, Game? newGame)?> ImportNewGame(RomMRom ROM, int gameID)
         {
             var importedGame = await GenerateGame(ROM);
             if (importedGame != null)

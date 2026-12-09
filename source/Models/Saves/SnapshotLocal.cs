@@ -28,6 +28,7 @@ namespace Graviton.Models.Saves
         public string? SaveShape { get; set; }
         public string? SaveFormat { get; set; }
         public string? SaveHash { get; set; }
+        public string? SaveDownloadURL { get; set; }
 
         [JsonIgnore]
         public string FormattedCreatedAt
@@ -73,6 +74,7 @@ namespace Graviton.Models.Saves
             SaveShape = snapshot.Save?.Shape;
             SaveFormat = snapshot.Save?.Format;
             SaveHash = snapshot.Save?.ContentHash;
+            SaveDownloadURL = snapshot.Save?.DownloadPath;
 
             DeviceName = snapshot.Device?.Name;
 
@@ -97,6 +99,7 @@ namespace Graviton.Models.Saves
                 SaveShape = snapshot.Save?.Shape,
                 SaveFormat = snapshot.Save?.Format,
                 SaveHash = snapshot.Save?.ContentHash,
+                SaveDownloadURL = snapshot.Save?.DownloadPath,
 
                 DeviceName = snapshot.Device?.Name
             };
